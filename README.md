@@ -87,6 +87,8 @@ pnpm build:web
 
 ## 开发
 
+WebUI 使用 Tailwind CSS 4 和 shadcn/ui。组件源码在 `apps/web/src/components/ui`，主题变量在 `apps/web/src/style.css`，配置见 `apps/web/components.json`。
+
 ```sh
 pnpm protocol        # 从 Rust 定义生成 TypeScript 协议
 pnpm typecheck

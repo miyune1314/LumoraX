@@ -1,20 +1,37 @@
 import type { ModelInfo } from "@lumorax/avatar";
 import type { Asset, AssetKind, ProjectState, SceneSettings } from "@lumorax/shared";
 import { VRMLoaderPlugin, VRMUtils } from "@pixiv/three-vrm";
+import {
+  AudioLines,
+  CircleUserRound,
+  Copy,
+  Eye,
+  EyeOff,
+  ImageIcon,
+  LoaderCircle,
+  Mic,
+  MicOff,
+  Monitor,
+  X,
+} from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LoadingManager } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
+import { cn } from "@/lib/utils";
 import { bootstrap, Connection, isDesktop, isOutput } from "./connection";
 import { SettingsPanel, type SettingsTab } from "./SettingsPanel";
 import { Stage, type StageHandle } from "./Stage";
 import { useInputs } from "./useInputs";
 
-const tabs: { id: SettingsTab; label: string; number: string }[] = [
-  { id: "model", label: "角色", number: "01" },
-  { id: "background", label: "背景", number: "02" },
-  { id: "input", label: "声音与动作", number: "03" },
-  { id: "output", label: "直播输出", number: "04" },
-];
+const tabs = [
+  { id: "model", label: "角色", icon: CircleUserRound },
+  { id: "background", label: "背景", icon: ImageIcon },
+  { id: "input", label: "声音与动作", icon: AudioLines },
+  { id: "output", label: "直播输出", icon: Monitor },
+] satisfies { id: SettingsTab; label: string; icon: typeof Monitor }[];
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export default function App() {
@@ -55,10 +72,20 @@ export default function App() {
         client.onStatus = setStatus;
         client.onEvent = (event) => {
           if (event.type === "snapshot") {
-            settingsRef.current = event.data.settings;
-            setProject(event.data);
+            // Broadcasts can arrive before the current local edit has been saved.
+            const next =
+              dirtySettings.current && settingsRef.current
+                ? { ...event.data, settings: settingsRef.current }
+                : event.data;
+            settingsRef.current = next.settings;
+            setProject(next);
           } else if (event.type === "controller") {
             setOwner(event.data);
+            if (event.data !== client?.controllerId) {
+              clearTimeout(saveTimer.current);
+              settingsRevision.current += 1;
+              dirtySettings.current = false;
+            }
             stage.current?.reset();
           } else if (event.type === "frame") stage.current?.receive(event.data);
           else if (event.type === "error") reportError(event.data);
@@ -199,7 +226,9 @@ export default function App() {
         event.metaKey ||
         event.altKey ||
         (event.target instanceof HTMLElement &&
-          event.target.closest("input,select,textarea,button"))
+          event.target.closest(
+            "input,select,textarea,button,[role=slider],[role=switch],[contenteditable=true]",
+          ))
       )
         return;
       if (event.key === "1") inputs.triggerGesture("wave");
@@ -281,93 +310,129 @@ export default function App() {
     ) : null;
   if (!settings || !connection)
     return (
-      <main className="startup">
-        <div className="wordmark">LumoraX</div>
-        <p>{error || status}</p>
-        <p>本地服务默认监听 127.0.0.1:3939。请确认服务正在运行。</p>
+      <main className="mx-auto max-w-2xl space-y-4 px-8 py-24">
+        <h1 className="text-xl font-semibold">LumoraX</h1>
+        <p role="status" className="text-muted-foreground">
+          {error || status}
+        </p>
+        <p className="text-sm text-muted-foreground">
+          本地服务默认监听 127.0.0.1:3939。请确认服务正在运行。
+        </p>
       </main>
     );
   const models = project.assets.filter((asset) => asset.kind === "model");
   const backgrounds = project.assets.filter((asset) => asset.kind === "background");
   const selectedModel = models.find((asset) => asset.id === settings.modelId);
   const assetList = (items: Asset[], selectedId: string | null) => (
-    <div className="asset-list">
+    <div className="space-y-2">
       {items.map((asset) => (
-        <div key={asset.id} className={`asset-row ${asset.id === selectedId ? "selected" : ""}`}>
-          {asset.kind === "background" && (
-            <img src={`${connection.info.baseUrl}${asset.url}`} alt="" />
+        <div
+          key={asset.id}
+          className={cn(
+            "flex items-center gap-2 rounded-md border p-2",
+            asset.id === selectedId && "border-primary/50 bg-primary/5",
           )}
-          <button
+        >
+          {asset.kind === "background" && (
+            <img
+              className="h-10 w-14 shrink-0 rounded-sm object-cover"
+              src={`${connection.info.baseUrl}${asset.url}`}
+              alt=""
+            />
+          )}
+          <Button
             type="button"
-            className="asset-select"
+            variant="ghost"
+            className="h-auto min-w-0 flex-1 flex-col items-start gap-1 px-1 py-1 text-left"
+            aria-pressed={asset.id === selectedId}
             disabled={!active || busy}
             onClick={() => void selectAsset(asset)}
           >
-            <strong>{asset.name}</strong>
-            <small>
+            <span className="w-full truncate text-xs font-medium">{asset.name}</span>
+            <span className="w-full truncate text-xs font-normal text-muted-foreground">
               {asset.kind === "model"
                 ? asset.author || "VRM 1.0"
                 : `${asset.width} × ${asset.height}`}
-            </small>
-          </button>
-          <button
+            </span>
+          </Button>
+          <Button
             type="button"
-            className="icon-button"
+            variant="ghost"
+            size="icon-sm"
             aria-label={`移除 ${asset.name}`}
             disabled={!active || busy}
             onClick={() => void removeAsset(asset)}
           >
-            ×
-          </button>
+            <X aria-hidden="true" />
+          </Button>
         </div>
       ))}
     </div>
   );
   return (
-    <div className="app-shell">
-      <header className="topbar">
-        <div className="brand">
-          <span className="brand-symbol">L</span>
-          <span className="wordmark">LumoraX</span>
-          <span className="version">0.1</span>
+    <div className="grid min-h-svh grid-cols-1 grid-rows-[64px_auto_1fr_auto_30px] lg:grid-cols-[144px_minmax(0,1fr)_320px] lg:grid-rows-[64px_1fr_30px] 2xl:grid-cols-[164px_minmax(0,1fr)_350px]">
+      <header className="col-span-full flex items-center justify-between border-b bg-card px-5 lg:px-6">
+        <div className="flex items-center gap-3">
+          <span aria-hidden="true" className="text-2xl font-bold italic text-primary">
+            L
+          </span>
+          <span className="text-lg font-semibold tracking-tight">LumoraX</span>
+          <Badge variant="outline" className="text-[10px] text-muted-foreground">
+            0.1
+          </Badge>
         </div>
-        <div className="connection-state">
-          <span className={`status-dot ${status === "已连接" ? "online" : ""}`} />
+        <div className="flex items-center gap-2 text-xs text-muted-foreground" role="status">
+          <span
+            className={cn(
+              "size-1.5 rounded-full bg-muted-foreground",
+              status === "已连接" && "bg-primary",
+            )}
+          />
           {status}
-          <span className="local-label">本地运行</span>
+          <span className="ml-3 hidden border-l pl-4 sm:inline">本地运行</span>
         </div>
       </header>
-      <nav className="sidebar" aria-label="设置分类">
-        {tabs.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            className={tab === item.id ? "nav-item active" : "nav-item"}
-            onClick={() => setTab(item.id)}
-          >
-            <span>{item.number}</span>
-            {item.label}
-          </button>
-        ))}
-        <div className="sidebar-foot">
-          虚拟形象工作台
-          <br />
-          开源 · 本地运行
-        </div>
+      <nav
+        className="flex gap-1 border-b p-2 lg:flex-col lg:border-r lg:border-b-0 lg:px-3 lg:py-7"
+        aria-label="设置分类"
+      >
+        {tabs.map((item) => {
+          const Icon = item.icon;
+          return (
+            <Button
+              key={item.id}
+              type="button"
+              variant="ghost"
+              aria-current={tab === item.id ? "page" : undefined}
+              className={cn(
+                "flex-1 gap-2 px-3 text-xs text-muted-foreground lg:flex-none lg:justify-start",
+                tab === item.id && "bg-accent text-accent-foreground",
+              )}
+              onClick={() => setTab(item.id)}
+            >
+              <Icon aria-hidden="true" className="hidden size-4 sm:block" />
+              {item.label}
+            </Button>
+          );
+        })}
       </nav>
-      <main className="workspace">
-        <div className="workspace-heading">
-          <div>
-            <span className="eyebrow">STUDIO</span>
-            <h1>直播预览</h1>
-          </div>
-          <button type="button" className="quiet" onClick={() => setPreview(!preview)}>
-            {preview ? "关闭预览以降低占用" : "打开预览"}
-          </button>
+      <main className="min-w-0 space-y-5 p-5 lg:p-7 2xl:px-12 2xl:py-9">
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="text-xl font-medium tracking-tight">直播预览</h1>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="text-xs text-muted-foreground"
+            onClick={() => setPreview(!preview)}
+          >
+            {preview ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+            {preview ? "关闭预览" : "打开预览"}
+          </Button>
         </div>
-        <div className="preview-wrap">
+        <div className="overflow-hidden rounded-lg border bg-card">
           <div
-            className="preview-checker"
+            className="preview-checker relative overflow-hidden"
             style={{ aspectRatio: `${settings.outputWidth}/${settings.outputHeight}` }}
           >
             {preview ? (
@@ -381,50 +446,71 @@ export default function App() {
                 onError={reportError}
               />
             ) : (
-              <div className="preview-paused">预览已关闭 · OBS 输出继续运行</div>
+              <div className="grid h-full place-items-center text-sm text-muted-foreground">
+                预览已关闭 · OBS 输出继续运行
+              </div>
             )}
           </div>
-          <div className="preview-caption">
-            <span>{selectedModel?.name ?? "尚未选择角色"}</span>
-            <span>
+          <div className="flex justify-between gap-3 px-3 py-2.5 text-xs text-muted-foreground">
+            <span className="truncate">{selectedModel?.name ?? "尚未选择角色"}</span>
+            <span className="shrink-0 tabular-nums">
               {settings.outputWidth} × {settings.outputHeight} / {settings.fps} FPS 目标
             </span>
           </div>
         </div>
-        <div className="quick-controls">
-          <button
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
             type="button"
+            variant="secondary"
             disabled={!active || inputs.micBusy}
-            className={inputs.micOn ? "recording" : ""}
+            className={cn("text-xs", inputs.micOn && "bg-accent text-accent-foreground")}
             onClick={() => void inputs.toggleMic()}
           >
-            <span className={`status-dot ${inputs.micOn ? "online" : ""}`} />
+            {inputs.micBusy ? (
+              <LoaderCircle className="animate-spin" aria-hidden="true" />
+            ) : inputs.micOn ? (
+              <Mic aria-hidden="true" />
+            ) : (
+              <MicOff aria-hidden="true" />
+            )}
             {inputs.micBusy ? "启动中…" : inputs.micOn ? "关闭麦克风" : "开启麦克风"}
-          </button>
-          <meter
-            className="meter"
-            aria-label="麦克风电平"
-            min={0}
-            max={1}
-            value={Math.min(1, inputs.level * 3)}
-          />
-          <button
+          </Button>
+          <div className="mr-2 h-1 min-w-12 flex-1 overflow-hidden rounded-full bg-muted">
+            <meter
+              className="sr-only"
+              aria-label="麦克风电平"
+              min={0}
+              max={1}
+              value={Math.min(1, inputs.level * 3)}
+            />
+            <div
+              aria-hidden="true"
+              className="h-full bg-primary"
+              style={{ width: `${Math.min(1, inputs.level * 3) * 100}%` }}
+            />
+          </div>
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
             disabled={!active || !selectedModel}
             onClick={() => inputs.triggerGesture("wave")}
           >
-            挥手 <kbd>1</kbd>
-          </button>
-          <button
+            挥手 <kbd className="text-[10px] text-muted-foreground">1</kbd>
+          </Button>
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
             disabled={!active || !selectedModel}
             onClick={() => inputs.triggerGesture("greet")}
           >
-            招手 <kbd>2</kbd>
-          </button>
+            招手 <kbd className="text-[10px] text-muted-foreground">2</kbd>
+          </Button>
         </div>
-        <div className="expression-strip">
-          <span>表情</span>
+        <Separator />
+        <fieldset className="flex flex-wrap items-center gap-1" aria-label="角色表情">
+          <span className="mr-2 text-xs text-muted-foreground">表情</span>
           {[
             ["neutral", "自然"],
             ["happy", "开心"],
@@ -433,10 +519,13 @@ export default function App() {
             ["relaxed", "放松"],
             ["surprised", "惊讶"],
           ].map(([name, label]) => (
-            <button
+            <Button
               key={name}
               type="button"
-              className={expression === name ? "selected" : ""}
+              variant="ghost"
+              size="sm"
+              aria-pressed={expression === name}
+              className={cn("text-xs", expression === name && "bg-accent text-accent-foreground")}
               disabled={
                 !active ||
                 !selectedModel ||
@@ -445,42 +534,60 @@ export default function App() {
               onClick={() => setEmotion(name)}
             >
               {label}
-            </button>
+            </Button>
           ))}
-        </div>
-        <div className="output-summary">
-          <div>
-            <span className="eyebrow">OBS BROWSER SOURCE</span>
-            <p>{settings.outputBackground ? "角色与背景" : "角色 · 透明输出"}</p>
+        </fieldset>
+        <Separator />
+        <div className="flex flex-wrap items-center justify-between gap-3 py-1">
+          <div className="space-y-1">
+            <p className="text-xs text-muted-foreground">OBS 浏览器源</p>
+            <p className="text-sm">
+              {settings.outputBackground ? "角色与背景" : "角色 · 透明输出"}
+            </p>
           </div>
-          <button type="button" onClick={() => void copyOutput()}>
-            复制 OBS 地址 <span aria-hidden="true">↗</span>
-          </button>
+          <Button type="button" variant="outline" size="sm" onClick={() => void copyOutput()}>
+            <Copy aria-hidden="true" />
+            复制 OBS 地址
+          </Button>
         </div>
         {!active && (
-          <div className="ownership">
+          <div className="space-y-3 rounded-md border border-amber-300/25 bg-amber-300/5 p-3 text-xs leading-relaxed text-amber-200/80">
             <p>
               {connection.info.token
                 ? "当前页面为只读。接管后，其他控制页面将停止采集设备。"
                 : "当前页面为只读。请使用服务启动时显示的控制地址，或在桌面端操作。"}
             </p>
             {connection.info.token && (
-              <button type="button" onClick={() => connection.authenticate(true)}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => connection.authenticate(true)}
+              >
                 接管控制
-              </button>
+              </Button>
             )}
           </div>
         )}
         {error && (
-          <div className="error-message" role="alert">
-            <span>{error}</span>
-            <button type="button" aria-label="关闭错误提示" onClick={() => setError("")}>
-              ×
-            </button>
+          <div
+            className="flex items-center gap-3 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive"
+            role="alert"
+          >
+            <span className="flex-1">{error}</span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label="关闭错误提示"
+              onClick={() => setError("")}
+            >
+              <X aria-hidden="true" />
+            </Button>
           </div>
         )}
         {notice && (
-          <div className="notice" role="status">
+          <div className="text-xs text-primary" role="status">
             {notice}
           </div>
         )}
@@ -504,7 +611,7 @@ export default function App() {
       />
       <input
         ref={modelFile}
-        className="hidden-input"
+        className="hidden"
         type="file"
         accept=".vrm"
         aria-label="选择 VRM 模型"
@@ -516,7 +623,7 @@ export default function App() {
       />
       <input
         ref={backgroundFile}
-        className="hidden-input"
+        className="hidden"
         type="file"
         accept="image/png,image/jpeg,image/webp"
         aria-label="选择背景图片"
@@ -526,10 +633,10 @@ export default function App() {
           if (file) void runImport("background", file);
         }}
       />
-      <footer className="statusbar">
+      <footer className="col-span-full flex items-center gap-5 border-t bg-card px-5 text-[11px] text-muted-foreground">
         <span>{active ? "控制端" : "只读预览"}</span>
         <span>设备数据留在本机</span>
-        <span>{busy ? "正在处理资源…" : "就绪"}</span>
+        <span className="ml-auto">{busy ? "正在处理资源…" : "就绪"}</span>
       </footer>
     </div>
   );

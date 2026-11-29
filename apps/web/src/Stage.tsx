@@ -1,6 +1,8 @@
 import { AvatarRenderer, type ModelInfo } from "@lumorax/avatar";
 import type { Asset, DriveFrame, SceneSettings } from "@lumorax/shared";
+import { CircleUserRound } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { cn } from "@/lib/utils";
 
 export interface StageHandle {
   receive: (frame: DriveFrame) => void;
@@ -110,7 +112,7 @@ export function Stage({ baseUrl, settings, assets, output, handle, onInfo, onErr
   const imageVisible = drawBackground && settings.backgroundMode === "image" && background;
   return (
     <div
-      className={`stage ${output ? "stage-output" : "stage-preview"}`}
+      className={cn("stage relative isolate w-full overflow-hidden", !output && "h-full")}
       style={{
         aspectRatio: `${settings.outputWidth}/${settings.outputHeight}`,
         width: output
@@ -124,7 +126,7 @@ export function Stage({ baseUrl, settings, assets, output, handle, onInfo, onErr
     >
       {imageVisible && (
         <img
-          className="scene-background"
+          className="scene-background pointer-events-none absolute inset-0 z-0 h-full w-full origin-center"
           src={`${baseUrl}${background.url}`}
           alt=""
           style={{
@@ -133,16 +135,26 @@ export function Stage({ baseUrl, settings, assets, output, handle, onInfo, onErr
           }}
         />
       )}
-      <canvas ref={canvas} aria-label="虚拟角色画面" />
+      <canvas
+        className="absolute inset-0 z-10 block h-full w-full"
+        ref={canvas}
+        aria-label="虚拟角色画面"
+      />
       {!output && !modelLoaded && progress === null && (
-        <div className="stage-empty">
-          <span className="empty-avatar">◇</span>
-          <p>导入你的角色</p>
-          <span>支持 VRM 1.0 · 模型仅保存在本机</span>
+        <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-2">
+          <CircleUserRound
+            aria-hidden="true"
+            className="mb-3 size-12 text-muted-foreground"
+            strokeWidth={1}
+          />
+          <p className="text-base">导入你的角色</p>
+          <span className="text-xs text-muted-foreground">支持 VRM 1.0 · 模型仅保存在本机</span>
         </div>
       )}
       {!output && progress !== null && (
-        <div className="stage-progress">加载角色 {Math.round(progress)}%</div>
+        <div className="absolute bottom-3 left-3 z-20 rounded-md bg-background/90 px-3 py-2 text-xs">
+          加载角色 {Math.round(progress)}%
+        </div>
       )}
     </div>
   );
