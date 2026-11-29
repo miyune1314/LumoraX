@@ -1,0 +1,29 @@
+{
+  "name": "@lumorax/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "@tauri-apps/api": "2.13.0",
+    "@lumorax/shared": "workspace:*",
+    "@lumorax/avatar": "workspace:*",
+    "@lumorax/tracking": "workspace:*",
+    "three": "0.187.0",
+    "@pixiv/three-vrm": "3.6.0"
+  },
+  "devDependencies": {
+    "vite": "8.4.0",
+    "@vitejs/plugin-react": "6.3.0"
+  },
+  "author": "ZakoDevTeam",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zakonet/LumoraX.git"
+  }
+}

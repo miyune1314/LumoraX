@@ -1,0 +1,12 @@
+node_modules/
+dist/
+target/
+.vite/
+*.log
+.DS_Store
+.env
+.env.*
+!.env.example
+.local/
+apps/web/public/tracking/
+apps/desktop/src-tauri/gen/

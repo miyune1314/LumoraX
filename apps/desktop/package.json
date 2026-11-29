@@ -1,0 +1,18 @@
+{
+  "name": "@lumorax/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tauri dev",
+    "build": "tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.0"
+  },
+  "author": "ZakoDevTeam",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zakonet/LumoraX.git"
+  }
+}

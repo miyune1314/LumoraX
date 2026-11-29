@@ -1,0 +1,17 @@
+{
+  "name": "@lumorax/tracking",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "three": "0.187.0",
+    "@mediapipe/tasks-vision": "1.2.3",
+    "@lumorax/shared": "workspace:*"
+  },
+  "author": "ZakoDevTeam",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zakonet/LumoraX.git"
+  }
+}

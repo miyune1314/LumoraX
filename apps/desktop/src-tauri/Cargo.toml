@@ -1,0 +1,19 @@
+[package]
+name = "lumorax-desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+lumorax-server.workspace = true
+lumorax-protocol.workspace = true
+serde.workspace = true
+tokio.workspace = true

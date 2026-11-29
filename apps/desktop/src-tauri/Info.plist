@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>NSCameraUsageDescription</key><string>LumoraX 在本机分析摄像头动作来驱动虚拟角色，真实画面不会进入直播输出。</string>
+<key>NSMicrophoneUsageDescription</key><string>LumoraX 在本机分析麦克风音量来驱动角色口型。</string>
+</dict></plist>

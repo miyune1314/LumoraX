@@ -1,0 +1,190 @@
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use ts_rs::TS;
+
+#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct Asset {
+    pub id: String,
+    pub name: String,
+    pub kind: AssetKind,
+    pub mime: String,
+    pub url: String,
+    pub width: Option<u32>,
+    pub height: Option<u32>,
+    pub author: Option<String>,
+    pub license: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum AssetKind {
+    Model,
+    Background,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum BackgroundMode {
+    Transparent,
+    Color,
+    Image,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum BackgroundFit {
+    Cover,
+    Contain,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SceneSettings {
+    pub model_id: Option<String>,
+    pub background_id: Option<String>,
+    pub background_mode: BackgroundMode,
+    pub output_background: bool,
+    pub background_color: String,
+    pub background_fit: BackgroundFit,
+    pub background_scale: f32,
+    pub background_offset: [f32; 2],
+    pub model_position: [f32; 3],
+    pub model_rotation: f32,
+    pub model_scale: f32,
+    pub camera_distance: f32,
+    pub camera_target_y: f32,
+    pub output_width: u32,
+    pub output_height: u32,
+    pub fps: u32,
+    pub noise_gate: f32,
+    pub mic_sensitivity: f32,
+    pub mouth_attack: f32,
+    pub mouth_release: f32,
+    pub camera_mirrored: bool,
+    #[serde(default = "default_true")]
+    pub swap_hand_labels: bool,
+    #[serde(default)]
+    pub microphone_device_id: String,
+    #[serde(default)]
+    pub camera_device_id: String,
+    pub tracking_fps: u32,
+    pub mouth_source: String,
+}
+
+fn default_true() -> bool {
+    true
+}
+
+impl Default for SceneSettings {
+    fn default() -> Self {
+        Self {
+            model_id: None,
+            background_id: None,
+            background_mode: BackgroundMode::Transparent,
+            output_background: false,
+            background_color: "#20252b".into(),
+            background_fit: BackgroundFit::Cover,
+            background_scale: 1.0,
+            background_offset: [0.0, 0.0],
+            model_position: [0.0, 0.0, 0.0],
+            model_rotation: 0.0,
+            model_scale: 1.0,
+            camera_distance: 2.8,
+            camera_target_y: 1.0,
+            output_width: 1920,
+            output_height: 1080,
+            fps: 30,
+            noise_gate: 0.015,
+            mic_sensitivity: 6.0,
+            mouth_attack: 0.04,
+            mouth_release: 0.12,
+            camera_mirrored: true,
+            swap_hand_labels: true,
+            microphone_device_id: String::new(),
+            camera_device_id: String::new(),
+            tracking_fps: 15,
+            mouth_source: "microphone".into(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectState {
+    pub version: u32,
+    pub settings: SceneSettings,
+    pub assets: Vec<Asset>,
+}
+
+impl Default for ProjectState {
+    fn default() -> Self {
+        Self {
+            version: 1,
+            settings: SceneSettings::default(),
+            assets: Vec::new(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DriveFrame {
+    pub version: u32,
+    pub session_id: String,
+    pub sequence: u32,
+    pub timestamp: f64,
+    pub mouth: f32,
+    pub expressions: BTreeMap<String, f32>,
+    pub bones: BTreeMap<String, [f32; 4]>,
+    pub gesture: Option<String>,
+    pub gesture_id: u32,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+#[serde(tag = "type", content = "data", rename_all = "camelCase")]
+pub enum ServerEvent {
+    Snapshot(ProjectState),
+    Frame(DriveFrame),
+    Controller(Option<String>),
+    Authenticated,
+    Error(String),
+}
+
+#[derive(Debug, Deserialize, TS)]
+#[serde(tag = "type", content = "data", rename_all = "camelCase")]
+pub enum ClientMessage {
+    Authenticate(AuthRequest),
+    Frame(DriveFrame),
+}
+
+#[derive(Debug, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AuthRequest {
+    pub token: String,
+    pub controller_id: String,
+    pub takeover: bool,
+}
+
+pub fn typescript() -> String {
+    let declarations = [
+        Asset::decl(),
+        AssetKind::decl(),
+        BackgroundMode::decl(),
+        BackgroundFit::decl(),
+        SceneSettings::decl(),
+        ProjectState::decl(),
+        DriveFrame::decl(),
+        ServerEvent::decl(),
+        ClientMessage::decl(),
+        AuthRequest::decl(),
+    ];
+    format!(
+        "// Generated by crates/protocol. Run pnpm protocol to update.\n{}\n",
+        declarations
+            .iter()
+            .map(|s| format!("export {s}"))
+            .collect::<Vec<_>>()
+            .join("\n")
+    )
+}

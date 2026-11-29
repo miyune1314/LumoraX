@@ -1,0 +1,44 @@
+{
+  "name": "lumorax",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": ">=26.13.1"
+  },
+  "scripts": {
+    "protocol": "cargo run -p lumorax-protocol --bin export",
+    "dev": "pnpm build:web && concurrently -k \"pnpm dev:web\" \"cargo run -p lumorax\"",
+    "dev:web": "pnpm --filter @lumorax/web dev",
+    "dev:desktop": "pnpm --filter @lumorax/desktop dev",
+    "dev:desktop:web": "pnpm build:web && pnpm dev:web",
+    "build:web": "pnpm protocol && pnpm --filter @lumorax/web build",
+    "build": "pnpm build:web && cargo build -p lumorax --release",
+    "package": "pnpm --filter @lumorax/desktop build",
+    "lint": "biome check . && cargo fmt --all --check && cargo clippy -p lumorax -p lumorax-server -p lumorax-protocol --all-targets -- -D warnings",
+    "format": "biome check --write . && cargo fmt --all",
+    "typecheck": "tsc --noEmit && cargo run -p lumorax-protocol --bin export -- --check",
+    "test": "vitest run && cargo test -p lumorax-server -p lumorax-protocol",
+    "tracking:download": "node scripts/download-tracking.mjs"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2",
+    "vitest": "5.1.2",
+    "@biomejs/biome": "2.6.9",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@types/three": "0.187.0",
+    "concurrently": "10.0.7"
+  },
+  "author": "ZakoDevTeam",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zakonet/LumoraX.git"
+  },
+  "homepage": "https://github.com/zakonet/LumoraX",
+  "bugs": {
+    "url": "https://github.com/zakonet/LumoraX/issues"
+  }
+}
